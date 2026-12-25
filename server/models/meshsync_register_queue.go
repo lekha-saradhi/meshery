@@ -6,6 +6,7 @@ import (
 
 	"github.com/meshery/meshkit/logger"
 	meshsyncmodel "github.com/meshery/meshsync/pkg/model"
+	"github.com/meshery/schemas/models/core"
 )
 
 var (
@@ -28,9 +29,40 @@ type MeshSyncRegistrationQueue struct {
 	dropped int64
 }
 
+// MeshSyncRegistrationContext contains only the immutable handler details
+// required by asynchronous connection registration.
+type MeshSyncRegistrationContext struct {
+	Provider     Provider
+	UserID       core.Uuid
+	ConnectionID core.Uuid
+	Token        string
+	log          logger.Handler
+}
+
 type MeshSyncRegistrationData struct {
-	MeshsyncDataHandler MeshsyncDataHandler
-	Obj                 meshsyncmodel.KubernetesResource
+	Handler MeshSyncRegistrationContext
+	Obj     meshsyncmodel.KubernetesResource
+}
+
+// NewMeshSyncRegistrationData creates a registration snapshot without
+// copying the MeshsyncDataHandler and its mutable lifecycle state.
+func NewMeshSyncRegistrationData(
+	handler *MeshsyncDataHandler,
+	obj meshsyncmodel.KubernetesResource,
+) MeshSyncRegistrationData {
+	data := MeshSyncRegistrationData{Obj: obj}
+	if handler == nil {
+		return data
+	}
+
+	data.Handler = MeshSyncRegistrationContext{
+		Provider:     handler.Provider,
+		UserID:       handler.UserID,
+		ConnectionID: handler.ConnectionID,
+		Token:        handler.Token,
+		log:          handler.log,
+	}
+	return data
 }
 
 // InitMeshSyncRegistrationQueue initializes the registration queue singleton.
@@ -99,8 +131,8 @@ func (mrq *MeshSyncRegistrationQueue) Send(data MeshSyncRegistrationData) bool {
 		if resKind == "" {
 			resKind = "resource"
 		}
-		if data.MeshsyncDataHandler.log != nil {
-			data.MeshsyncDataHandler.log.Warnf("MeshSync registration queue is full (capacity %d); dropping registration event for %s %s/%s", cap(mrq.RegChan), resKind, resNamespace, resName)
+		if data.Handler.log != nil {
+			data.Handler.log.Warnf("MeshSync registration queue is full (capacity %d); dropping registration event for %s %s/%s", cap(mrq.RegChan), resKind, resNamespace, resName)
 		} else if mrq.log != nil {
 			mrq.log.Warnf("MeshSync registration queue is full (capacity %d); dropping registration event for %s %s/%s", cap(mrq.RegChan), resKind, resNamespace, resName)
 		}

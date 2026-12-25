@@ -84,7 +84,7 @@ func (arh *AutoRegistrationHelper) processRegistration() {
 			// Ideally iterate all Connection defs, extract fingerprint composite key and try to match with the given obj,
 			// For all connections that match the fingerprint and autoRegsiter is set to true, try to do auto registration.
 
-			userID := data.MeshsyncDataHandler.UserID
+			userID := data.Handler.UserID
 			compMetadata := data.Obj.ComponentMetadata
 			compCapabilites, ok := compMetadata["capabilities"].(map[string]interface{})
 			if !ok {
@@ -110,7 +110,7 @@ func (arh *AutoRegistrationHelper) processRegistration() {
 
 					ctx := context.WithValue(context.Background(), models.UserCtxKey, &models.User{ID: userID})
 					ctx = context.WithValue(ctx, models.SystemIDKey, sysID)
-					ctx = context.WithValue(ctx, models.TokenCtxKey, data.MeshsyncDataHandler.Token)
+					ctx = context.WithValue(ctx, models.TokenCtxKey, data.Handler.Token)
 
 					for _, url := range urls {
 						connMetadata := map[string]interface{}{
@@ -120,7 +120,7 @@ func (arh *AutoRegistrationHelper) processRegistration() {
 
 						connectionPayload, id := getConnectionPayload(connType, data.Obj.KubernetesResourceMeta.Name, data.Obj.ID, url, userID, &connectionDef, connMetadata)
 
-						machineInst, err := InitializeMachineWithContext(connectionPayload, ctx, id, data.MeshsyncDataHandler.UserID, arh.smInstanceTracker, arh.log, data.MeshsyncDataHandler.Provider, machines.DISCOVERED, connType, nil)
+						machineInst, err := InitializeMachineWithContext(connectionPayload, ctx, id, data.Handler.UserID, arh.smInstanceTracker, arh.log, data.Handler.Provider, machines.DISCOVERED, connType, nil)
 
 						if err != nil {
 							arh.log.Error(ErrAutoRegister(err, connType))
@@ -138,8 +138,8 @@ func (arh *AutoRegistrationHelper) processRegistration() {
 						if err != nil {
 							event.Description = fmt.Sprintf("Failed to auto register \"%s\" connection at %s", connectionName, url)
 							// Do not publish the event if auto registration fails.
-							if data.MeshsyncDataHandler.Provider != nil {
-								_, _ = data.MeshsyncDataHandler.Provider.PersistSystemEvent(*event)
+							if data.Handler.Provider != nil {
+								_, _ = data.Handler.Provider.PersistSystemEvent(*event)
 							}
 							continue
 						}
@@ -149,13 +149,13 @@ func (arh *AutoRegistrationHelper) processRegistration() {
 							_ = arh.dbHandler.Model(&meshsyncmodel.KubernetesResource{}).Delete(&meshsyncmodel.KubernetesResource{ID: data.Obj.ID})
 						}
 
-						event = events.NewEvent().WithCategory("connection").WithAction("register").FromOwner(data.MeshsyncDataHandler.UserID).ActedUpon(data.MeshsyncDataHandler.ConnectionID).WithDescription(fmt.Sprintf("Auto Registered connection of type \"%s\" at %s", connectionName, url)).Build()
+						event = events.NewEvent().WithCategory("connection").WithAction("register").FromOwner(data.Handler.UserID).ActedUpon(data.Handler.ConnectionID).WithDescription(fmt.Sprintf("Auto Registered connection of type \"%s\" at %s", connectionName, url)).Build()
 
 						var persister models.SystemEventPersister
-						if data.MeshsyncDataHandler.Provider != nil {
-							persister = data.MeshsyncDataHandler.Provider
+						if data.Handler.Provider != nil {
+							persister = data.Handler.Provider
 						}
-						_ = models.PersistAndPublishSystemEvent(persister, arh.eventBroadcast, data.MeshsyncDataHandler.UserID, event)
+						_ = models.PersistAndPublishSystemEvent(persister, arh.eventBroadcast, data.Handler.UserID, event)
 					}
 				}
 
